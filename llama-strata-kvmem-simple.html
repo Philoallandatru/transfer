@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>一看就懂：llama.cpp vs Strata 与 KVMem 极简速览版</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --soft: #f1f5f9;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+      --blue: #0369a1;
+      --green: #047857;
+      --amber: #b45309;
+      --red: #be123c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.7;
+      font-size: 15px;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; }
+    h2 {
+      margin: 34px 0 12px;
+      font-size: 19px;
+      padding-left: 11px;
+      border-left: 4px solid var(--blue);
+    }
+    p.lead { margin: 0 0 18px; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    @media (max-width: 780px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px;
+    }
+    .kpi .label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .kpi .num { font-size: 24px; font-weight: 800; margin: 4px 0; }
+    .kpi .desc { font-size: 12.5px; color: var(--muted); }
+    .blue { color: var(--blue); }
+    .green { color: var(--green); }
+    .amber { color: var(--amber); }
+    .red { color: var(--red); }
+
+    /* Formula */
+    .eq-box {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      overflow-x: auto;
+      margin: 12px 0 14px;
+    }
+    .math {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      font-size: 17px;
+    }
+    .math i { font-weight: 600; }
+    .math sub { font-style: normal; font-size: 11px; font-family: ui-monospace, monospace; color: var(--muted); }
+    .op { color: var(--blue); font-weight: 700; }
+    .frac { display: inline-flex; flex-direction: column; align-items: center; font-size: 14px; margin: 0 3px; }
+    .frac span:first-child { border-bottom: 1.5px solid var(--fg); padding: 0 5px 1px; }
+    .frac span:last-child { padding: 1px 5px 0; }
+
+    ul.clean { margin: 8px 0 0; padding-left: 20px; }
+    ul.clean li { margin-bottom: 7px; }
+    .note {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+      padding: 12px 15px;
+      font-size: 13.5px;
+      color: #78350f;
+      margin: 12px 0;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--soft); font-size: 12px; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    svg { width: 100%; height: auto; display: block; }
+    .chart-title { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
+    .chart-sub { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+    #tip {
+      position: fixed; pointer-events: none; opacity: 0; z-index: 99;
+      background: #0f172a; color: #f8fafc; padding: 7px 10px; border-radius: 8px;
+      font-size: 12px; max-width: 280px; transition: opacity .1s;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>一看就懂：<span class="mono">llama.cpp</span> vs <span class="mono">Strata</span>，加上 <span class="mono">KVMem</span> 强在哪？</h1>
+    <p class="lead">
+      基于同一台 <strong>RTX 5080 (16GB 显存) + 87.35GB 内存 + NVMe SSD</strong> 实测，去掉复杂细节，用 2 分钟讲透公式、实测强弱和落地用法。
+    </p>
+
+    <div class="grid-3">
+      <div class="kpi">
+        <div class="label">1. 底座对比 (llama vs Strata)</div>
+        <div class="num blue mono">1.6× – 5.3×</div>
+        <div class="desc">内存装得下模型时 Strata 完胜；但超大模型必须走硬盘时，<span class="mono">llama P6</span> 更省读盘反而反超。</div>
+      </div>
+      <div class="kpi">
+        <div class="label">2. 强强联合 (+KVMem)</div>
+        <div class="num green mono">2.8× / 29×</div>
+        <div class="desc">220K MoE 暴涨 <b>2.83×</b>，22K 二轮冷召回快 <b>29.28×</b>，200K 上下文在 16GB 卡不再 OOM。</div>
+      </div>
+      <div class="kpi">
+        <div class="label">3. 什么时候不能开？</div>
+        <div class="num amber mono">-2.5% ~ -9%</div>
+        <div class="desc">短聊天、不重复提问时别开 KVMem，会有纯同步/搬运负税。</div>
+      </div>
+    </div>
+
+    <!-- Formula -->
+    <h2>零、先记住一个公式：所有快慢都逃不出这只“木桶”</h2>
+    <div class="card">
+      <div class="eq-box">
+        <div class="math">
+          <i>每步耗时</i> <span class="op">≳ max(</span>
+          <span><i>GPU计算</i> <span class="op">+</span> <i>同步等待</i></span><span class="op">,</span>
+          <span class="frac"><span><i>内存→显存搬运量</i></span><span><i>PCIe带宽</i></span></span><span class="op">,</span>
+          <span class="frac"><span><i>硬盘→内存读取量</i></span><span><i>SSD速度</i></span></span><span class="op">,</span>
+          <i>CPU分担计算</i>
+          <span class="op">)</span>
+        </div>
+        <div class="math" style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border); font-size:15.5px;">
+          <i>单次找回缓存耗时</i> <span class="op">&lt;</span> <i>从头重算耗时</i>
+          <span style="padding:0 12px; color:var(--muted);">且</span>
+          <i>重复次数 × 每次省下时间</i> <span class="op">&gt;</span> <i>平时存缓存的额外开销</i>
+        </div>
+      </div>
+      <p style="margin:6px 0 4px;"><strong>用大白话理解这两条公式：</strong></p>
+      <ul class="clean">
+        <li><strong>外层为什么是 <span class="mono">max</span>（取最大值）？</strong> 因为电脑推理就像“边炒菜边切菜”——GPU 计算、PCIe 传权重、SSD 读盘、CPU 算冷专家可以<strong>同时干</strong>。整步速度不由最快的那个人决定，而是由<strong>最慢的那条短板（木桶效应）</strong>决定。</li>
+        <li><strong>为什么“同步等待”是硬加在计算上的？</strong> 只要 CPU 和 GPU 每算一层都要停下来互相确认一次（同步），流水线就卡住了。这就是原版 <span class="mono">llama.cpp</span> 虽然 GPU 只算了一小半却还是慢的核心原因。</li>
+        <li><strong>第二条公式决定 KVMem 值不值得开：</strong> 平时存 KV 缓存、找回 KV 块都要花时间。只要<strong>后面会重复用到旧对话</strong>（多轮、Agent 工具流、超长文），找回来的时间（<span class="mono">0.37 秒</span>）远少于重算时间（<span class="mono">10.8 秒</span>），就稳赚；如果<strong>只聊一轮短文本就结束</strong>（重复次数=0），白交存缓存开销，必亏 <span class="mono">2.5%–9%</span>。</li>
+      </ul>
+    </div>
+
+    <!-- Part 1 -->
+    <h2>一、原版 <span class="mono">llama.cpp</span> vs <span class="mono">Strata</span>：各自强在哪？</h2>
+    <div class="card" id="c1"></div>
+    <div class="card">
+      <ul class="clean">
+        <li><strong>内存装得下模型时（<span class="mono">IQ2_XS 63.4G</span>）：<span class="mono">Strata</span> 全程领跑。</strong> 没开显存缓存时 <span class="mono">Strata</span> 快 <strong>4.1–4.2×</strong>；就算给 <span class="mono">llama</span> 开满显存缓存、拉齐 15GB 显存预算，<span class="mono">Strata</span> 在短生成依然快 <strong>1.56×–1.92×</strong>，长提示端到端快 <strong>5.28×</strong>（<span class="mono">6.34 vs 1.20 tok/s</span>）。</li>
+        <li><strong>内存装不下、必须读 SSD 时（<span class="mono">Q5 147.4G</span>）：<span class="mono">llama P6</span> 反而小幅反超。</strong> 同等 24GB 内存上限下，<span class="mono">llama P6</span> 每次生成只读 <span class="mono">461 MiB</span> 硬盘，比 <span class="mono">Strata</span> 的 <span class="mono">574 MiB</span> 更省盘读，所以吐字中位数反超（<span class="mono">2.359 &gt; 2.207 tok/s</span>）；不过 <span class="mono">Strata</span> 就绪后首字响应（<span class="mono">11.28s</span>）仍更快。</li>
+      </ul>
+    </div>
+
+    <!-- Part 2 -->
+    <h2>二、在高速底座上引入 <span class="mono">KVMem</span>：强强联合的数据铁证</h2>
+    <div class="note">
+      <strong>前提说明：</strong> 本次测试的 <span class="mono">KVMem v0.19.1</span> 暂不支持 <span class="mono">qwen4exp</span>（即上面那两个模型），所以强强联合是在同级别的兼容高速引擎 <span class="mono">PolyStrata (35B MoE)</span> 与 <span class="mono">NInfer (27B 混合架构)</span> 上实测完成的。
+    </div>
+    <div class="grid-2">
+      <div class="card" id="c2"></div>
+      <div class="card" id="c3"></div>
+    </div>
+    <div class="card">
+      <div class="grid-2">
+        <div>
+          <h3 style="margin:0 0 6px;">四大“稳赚不赔”核心强点</h3>
+          <ul class="clean">
+            <li><strong class="green">1. 保住 MoE 专家不掉出显存（2.83× 反转）</strong>：220K 超长上下文下，原生 <span class="mono">PolyStrata</span> 的 KV Cache 会把 MoE 专家挤出显存（命中从 100% 跌到 89.8%，速度暴跌到 <span class="mono">58.7</span>）。加上 <span class="mono">KVMem (B=8192)</span> 锁死 KV 体积，专家回到 <strong>100%</strong>，速度飙回 <strong><span class="mono">165.9 tok/s</span>（2.83×）</strong>！</li>
+            <li><strong class="green">2. 16GB 小卡稳跑 200K &amp; 不再半路截断</strong>：<span class="mono">NInfer</span> 开 200K 直接爆显存无法启动；加 KVMem 后只占 <strong><span class="mono">10.49 GiB</span></strong> 稳跑。104.5K 五针记忆准确率从 32K 滑窗的 <strong><span class="mono">40%</span> 升到 <span class="mono">100%</span></strong>；6,144 槽池长生成不再卡死在 <span class="mono">6,088</span> 字，顺利输出 <span class="mono">8,137</span> 字自然收尾。</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="margin:0 0 6px;">&nbsp;</h3>
+          <ul class="clean">
+            <li><strong class="green">3. 二轮冷召回快 29× · 跨会话 SSD 回访快 20×</strong>：22K 历史二次追问时，<span class="mono">KVMem</span> 精准捞回相关 KV 块，砍掉 <strong>99.3%</strong> 计算量，耗时从 <span class="mono">10.83s</span> 降到 <strong><span class="mono">0.37s</span>（29.28×）</strong>；多会话挤爆主机池后用 SSD 兜底，TTFT 从 <span class="mono">38.7s</span> 压到 <strong><span class="mono">1.9s</span>（20.36×）</strong>。</li>
+            <li><strong class="green">4. 叠加 MTP4 与真实编码 Agent 闭环</strong>：在 <span class="mono">NInfer + MTP4</span>（写代码 <strong><span class="mono">204.5 tok/s</span></strong>）上跑 4 轮 PI 工具调用，缓存命中最高达 <strong><span class="mono">99.9%</span></strong>，工具回包后首字延迟仅 <strong><span class="mono">203–222 ms</span></strong>。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Part 3 -->
+    <h2>三、为什么会这样？三条最核心的原因与优化点</h2>
+    <div class="card">
+      <table>
+        <thead>
+          <tr><th style="width:170px;">现象</th><th>根本原因（通俗版）</th><th>怎么优化（立即可用或工程改造）</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>为什么 <span class="mono">llama</span> 开缓存还是慢过 <span class="mono">Strata</span>？</strong></td>
+            <td><span class="mono">llama</span> 每层都要“GPU停下来 → 回传 40B 给 CPU → 再发回 GPU”（每步 <strong>36,377 次同步</strong>、拆成 63 条流）；<span class="mono">Strata</span> 用 GPU 门铃把 4 流收成一张大图，并动员 15 个 CPU 核一起干。</td>
+            <td>把 <span class="mono">llama</span> 的逐层同步改成单图门铃异步流水；而在超内存 <span class="mono">P6</span> 上消去 <span class="mono">3.43 GiB</span> GPU/RAM 重复缓存，放开多路异步读盘队列。</td>
+          </tr>
+          <tr>
+            <td><strong>为什么短对话开 <span class="mono">KVMem</span> 反而慢 2.5%–9%？</strong></td>
+            <td>实测发现就算还没触发淘汰（8K），<span class="mono">KVMem</span> 依然提前把整包 KV 和 GDN 状态往内存搬运、并把同步次数拉高 <strong>5×</strong>（D2H 从 <span class="mono">146.8 → 693.5 MiB</span>）。</td>
+            <td><strong>1. 默认加 <span class="mono">--gdn-state-fp16</span></strong>（实测立即少搬 31% 数据、再提速 9%）；<br><strong>2. 加“低水位旁路”</strong>：快要满之前别提前打包。</td>
+          </tr>
+          <tr>
+            <td><strong>为什么有时长文也会突然重算或截断？</strong></td>
+            <td>单一缓存 key 遇到最后问题稍微改写就整段作废（掉回 62 秒冷算）；低比特开 <span class="mono">:xhigh</span> 思考模式会把 32K 输出限额全花在自言自语上。</td>
+            <td>服务端改用<strong>分支级前缀 key</strong>；Agent 侧给 <span class="mono">:xhigh</span> 加上明确的思考字数上限。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>四、一句话选型指南（RTX 5080 16GB）</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>你要干什么？</th><th>选谁最好？</th><th>收益与避坑</th></tr></thead>
+        <tbody>
+          <tr><td><strong>短对话 / 普通写代码（&lt;16K）</strong></td><td>直接用原版 <span class="mono">NInfer / Strata / llama (-np 2)</span></td><td>最高 <strong><span class="mono">204.5 tok/s</span></strong>，别开 KVMem 省得掉速</td></tr>
+          <tr><td><strong>100K–220K 长文 / 多轮工具 Agent</strong></td><td><strong>高速底座 + <span class="mono">KVMem</span> + <span class="mono">--gdn-state-fp16</span></strong></td><td>免 OOM、MoE 暴涨 <strong><span class="mono">2.83×</span></strong>、22K 召回 <strong><span class="mono">0.37s</span></strong></td></tr>
+          <tr><td><strong>多会话内存都不够用</strong></td><td>开启 <strong><span class="mono">KVMem SSD</span> 溢出</strong></td><td>3×66K 切回只需 <strong><span class="mono">1.9s</span></strong>（提速 20×）</td></tr>
+          <tr><td><strong>147G 超大模型全精度跑</strong></td><td><strong><span class="mono">llama.cpp P6</span>（重速度）/ <span class="mono">Strata</span>（重首字）</strong></td><td>同约束下 P6 中位数 <span class="mono">2.359</span> 略赢 Strata <span class="mono">2.207</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tip"></div>
+  <script>
+    const tip = document.getElementById('tip');
+    function svg(tag, a = {}) {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(a)) e.setAttribute(k, v);
+      return e;
+    }
+    function barChart(id, title, sub, unit, max, rows) {
+      const box = document.getElementById(id);
+      box.innerHTML = `<div class="chart-title">${title}</div><div class="chart-sub">${sub}</div>`;
+      const lw = 185, rw = 110, cw = 540, pw = cw - lw - rw, rh = 28;
+      const s = svg('svg', { viewBox: `0 0 ${cw} ${rows.length * rh + 24}` });
+      for (let i = 0; i <= 4; i++) {
+        const v = (max / 4) * i, x = lw + (v / max) * pw;
+        s.appendChild(svg('line', { x1: x, y1: 4, x2: x, y2: rows.length * rh + 4, stroke: '#cbd5e1', 'stroke-dasharray': i ? '3,3' : '' }));
+        const t = svg('text', { x, y: rows.length * rh + 18, fill: '#64748b', 'font-size': '10.5', 'text-anchor': 'middle', class: 'mono' });
+        t.textContent = Number.isInteger(v) ? v : v.toFixed(1);
+        s.appendChild(t);
+      }
+      rows.forEach((r, idx) => {
+        const y = idx * rh + 8;
+        const lbl = svg('text', { x: lw - 8, y: y + 14, fill: '#334155', 'font-size': '11.5', 'text-anchor': 'end', 'font-weight': '600' });
+        lbl.textContent = r[0];
+        s.appendChild(lbl);
+        if (r[1] === null) {
+          const boxR = svg('rect', { x: lw, y: y + 2, width: pw * 0.45, height: 16, rx: 4, fill: 'none', stroke: '#be123c', 'stroke-dasharray': '4,3' });
+          const vt = svg('text', { x: lw + 7, y: y + 14, fill: '#be123c', 'font-size': '11', 'font-weight': '700', class: 'mono' });
+          vt.textContent = r[3];
+          s.append(boxR, vt);
+          return;
+        }
+        const w = Math.max(4, (r[1] / max) * pw);
+        const rect = svg('rect', { x: lw, y: y + 2, width: w, height: 16, rx: 4, fill: r[2], style: 'cursor:pointer' });
+        const vt = svg('text', { x: lw + w + 6, y: y + 14, fill: '#0f172a', 'font-size': '11.5', 'font-weight': '700', class: 'mono' });
+        vt.textContent = r[3] || `${r[1]} ${unit}`;
+        rect.addEventListener('mouseenter', e => { tip.textContent = `${r[0]}：${r[3] || r[1] + ' ' + unit}`; tip.style.opacity = 1; tip.style.left = e.clientX + 12 + 'px'; tip.style.top = e.clientY + 12 + 'px'; });
+        rect.addEventListener('mousemove', e => { tip.style.left = e.clientX + 12 + 'px'; tip.style.top = e.clientY + 12 + 'px'; });
+        rect.addEventListener('mouseleave', () => tip.style.opacity = 0);
+        s.append(rect, vt);
+      });
+      box.appendChild(s);
+    }
+
+    barChart('c1', 'llama.cpp vs Strata 关键速度对比 (tok/s · 越高越好)', '主存装得下时 Strata 领先 1.6×–5.3×；装不下走硬盘 Q5 时 P6 反而微赢', 'tok/s', 135, [
+      ['IQ2 开箱无缓存 · llama', 29.78, '#be123c', '28.32 / 29.78'],
+      ['IQ2 开箱无缓存 · Strata', 122.6, '#047857', '119.2 / 122.6 (4.1–4.2×)'],
+      ['IQ2 调优15G开MTP · llama', 62.21, '#0369a1', '62.21 (无MTP 60.89)'],
+      ['IQ2 调优15G开MTP · Strata', 119.25, '#047857', '119.25 (1.92×)'],
+      ['28K 长文端到端 · llama', 1.20, '#be123c', '1.20 tok/s (首字100.7s)'],
+      ['28K 长文端到端 · Strata', 6.34, '#047857', '6.34 tok/s (5.28× · 首字17.1s)'],
+      ['147G 超内存 Q5 · Strata', 2.207, '#b45309', '2.207 tok/s (吃盘574 MiB)'],
+      ['147G 超内存 Q5 · llama P6', 2.359, '#0369a1', '2.359 tok/s (+35% vs 原生1.75)']
+    ]);
+
+    barChart('c2', '强强联合 1：220K MoE 反转 & MTP4 工具流 (tok/s)', '短文会掉 ~9%，但 220K 保住专家驻留反涨 2.83×，写代码叠加 MTP4 飙至 204.5', 'tok/s', 220, [
+      ['PolyStrata 55字 · 原生', 191.1, '#0369a1', '191.1 tok/s'],
+      ['PolyStrata 55字 · +KVMem', 173.4, '#b45309', '173.4 tok/s (-9% 负税)'],
+      ['PolyStrata 220K · 原生被挤出', 58.7, '#be123c', '58.7 tok/s (命中掉到89.8%)'],
+      ['PolyStrata 220K · +KVMem 救场', 165.9, '#047857', '165.9 tok/s (2.83× · 命中100%)'],
+      ['NInfer 代码 · 无投机解码', 75.25, '#64748b', '75.25 tok/s'],
+      ['NInfer 代码 · +MTP4 强强联合', 204.53, '#0369a1', '204.53 tok/s (+171.8%)'],
+      ['PI Agent 工具流 (4轮闭环)', 182.4, '#047857', '157.5–182.4 (TTFT ~203ms)']
+    ]);
+
+    barChart('c3', '强强联合 2：冷召回与 SSD 切换提速 (s · 越短越好)', '靠 Mean-K 挑块与 SSD 溢出，把 10–38 秒冷算压进 0.37–1.9 秒；99K 单会话仅 1.49s', 's', 42, [
+      ['22K Turn1 首次重算', 10.83, '#be123c', '10.83 s'],
+      ['22K Turn2 KVMem 召回 (FP32)', 0.37, '#0369a1', '0.37 s (快 29.28×)'],
+      ['22K Turn2 +FP16 压缩状态', 0.34, '#047857', '0.336 s (再快 9.2%)'],
+      ['3×66K 切换重算 (无SSD)', 38.71, '#be123c', '38.71 s (命中 0%)'],
+      ['3×66K 开启 SSD Spill 回访', 1.90, '#047857', '1.90 s (快 20.36×)'],
+      ['99K 冷针回访 (+SSD Spill)', 1.49, '#047857', '1.49 s (对比 65.13s 入库)']
+    ]);
+  </script>
+</body>
+</html>
