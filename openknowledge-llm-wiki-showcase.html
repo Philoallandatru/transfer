@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-mode="deck">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenKnowledge × LLM Wiki × OKF · 对外战绩与检索算法研究展示</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-grad-1: rgba(56, 189, 248, 0.14);
+      --bg-grad-2: rgba(167, 139, 250, 0.12);
+      --surface: #0f1626;
+      --card: #141d31;
+      --card-soft: #1a253d;
+      --border: #253352;
+      --border-strong: #364973;
+      --fg: #eef3fb;
+      --muted: #9aaac4;
+      --primary: #38bdf8;
+      --primary-soft: rgba(56, 189, 248, 0.14);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.14);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.14);
+      --cyan: #22d3ee;
+      --shadow: 0 20px 50px rgba(2, 6, 23, 0.55);
+      --slide-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-grad-1: rgba(2, 132, 199, 0.09);
+      --bg-grad-2: rgba(109, 40, 217, 0.08);
+      --surface: #ffffff;
+      --card: #ffffff;
+      --card-soft: #f8fafc;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #0284c7;
+      --primary-soft: rgba(2, 132, 199, 0.10);
+      --emerald: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.10);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.10);
+      --rose: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.10);
+      --violet: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.10);
+      --cyan: #0891b2;
+      --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+      --slide-shadow: 0 18px 46px rgba(15, 23, 42, 0.10);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(1200px 600px at 10% 0%, var(--bg-grad-1), transparent 60%),
+        radial-gradient(900px 600px at 90% 100%, var(--bg-grad-2), transparent 60%),
+        var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.55;
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Control Bar */
+    .hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 20px;
+      background: color-mix(in srgb, var(--surface) 84%, transparent);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--violet));
+      box-shadow: 0 0 12px var(--primary);
+      flex-shrink: 0;
+    }
+    .hud-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .hud-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      border-color: var(--primary);
+      background: var(--card-soft);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #051320;
+      border-color: var(--primary);
+    }
+    html[data-theme="light"] .btn-primary { color: #ffffff; }
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      background: var(--primary);
+    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Progress Bar */
+    .progress-track {
+      position: fixed;
+      top: 54px;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: color-mix(in srgb, var(--border) 55%, transparent);
+      z-index: 59;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 8.33%;
+      background: linear-gradient(90deg, var(--primary), var(--violet), var(--emerald));
+      transition: width 0.25s ease;
+    }
+
+    /* Slide Outline Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 54px 0 0 0;
+      background: rgba(2, 6, 23, 0.55);
+      z-index: 70;
+      display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed;
+      top: 54px;
+      left: 0;
+      bottom: 0;
+      width: 340px;
+      max-width: 90vw;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      z-index: 75;
+      padding: 16px;
+      overflow-y: auto;
+      transform: translateX(-100%);
+      transition: transform 0.2s ease;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-item {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--fg);
+      cursor: pointer;
+      margin-bottom: 4px;
+      font-size: 12.5px;
+    }
+    .drawer-item:hover { background: var(--card-soft); border-color: var(--border); }
+    .drawer-item.active {
+      background: var(--primary-soft);
+      border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+    }
+    .drawer-num {
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      padding-top: 2px;
+      flex-shrink: 0;
+    }
+
+    /* Deck Stage vs Overview Mode */
+    .stage {
+      padding: 72px 24px 72px;
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+    html[data-mode="deck"] .stage {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 68px 22px 68px;
+    }
+    html[data-mode="deck"] .slide {
+      display: none;
+      width: 100%;
+      min-height: min(760px, calc(100vh - 140px));
+      animation: fadeSlide 0.24s ease;
+    }
+    html[data-mode="deck"] .slide.active {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    html[data-mode="overview"] .slide {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      margin-bottom: 28px;
+    }
+    html[data-mode="overview"] .deck-footer { display: none; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 34px 24px;
+      box-shadow: var(--slide-shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .slide::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--violet), var(--emerald));
+      opacity: 0.75;
+    }
+
+    .slide-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .kicker {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 32px;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      font-weight: 800;
+    }
+    h2 {
+      margin: 0;
+      font-size: 23px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      font-weight: 800;
+    }
+    h3 {
+      margin: 0 0 6px;
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+    .subtitle {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      max-width: 900px;
+    }
+    .slide-num-pill {
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 11px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+    }
+    .slide-foot {
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Grids & Cards */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+    .col-5 { grid-column: span 5; }
+    .col-7 { grid-column: span 7; }
+    .col-4 { grid-column: span 4; }
+    .col-8 { grid-column: span 8; }
+    @media (max-width: 980px) {
+      .grid-2, .grid-3, .grid-4, .grid-12 { grid-template-columns: 1fr; }
+      .col-5, .col-7, .col-4, .col-8 { grid-column: span 1; }
+      .slide { padding: 20px 18px; }
+      h1 { font-size: 24px; }
+      h2 { font-size: 19px; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 17px;
+    }
+    .card-soft {
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+    }
+    .card-accent {
+      background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 9%, var(--card)), var(--card));
+      border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+    }
+    .card-emerald {
+      background: linear-gradient(145deg, color-mix(in srgb, var(--emerald) 9%, var(--card)), var(--card));
+      border: 1px solid color-mix(in srgb, var(--emerald) 35%, var(--border));
+    }
+    .card-rose {
+      background: linear-gradient(145deg, color-mix(in srgb, var(--rose) 8%, var(--card)), var(--card));
+      border: 1px solid color-mix(in srgb, var(--rose) 32%, var(--border));
+    }
+    .card-violet {
+      background: linear-gradient(145deg, color-mix(in srgb, var(--violet) 9%, var(--card)), var(--card));
+      border: 1px solid color-mix(in srgb, var(--violet) 35%, var(--border));
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin: 6px 0 4px;
+      line-height: 1.1;
+    }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    .c-primary { color: var(--primary); }
+    .c-emerald { color: var(--emerald); }
+    .c-amber { color: var(--amber); }
+    .c-rose { color: var(--rose); }
+    .c-violet { color: var(--violet); }
+    .c-cyan { color: var(--cyan); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--card-soft);
+      color: var(--fg);
+    }
+    .pill-primary { background: var(--primary-soft); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 35%, transparent); }
+    .pill-emerald { background: var(--emerald-soft); color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 35%, transparent); }
+    .pill-amber { background: var(--amber-soft); color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+    .pill-rose { background: var(--rose-soft); color: var(--rose); border-color: color-mix(in srgb, var(--rose) 35%, transparent); }
+    .pill-violet { background: var(--violet-soft); color: var(--violet); border-color: color-mix(in srgb, var(--violet) 35%, transparent); }
+
+    ul.clean {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+    ul.clean li {
+      margin-bottom: 5px;
+      font-size: 13px;
+    }
+    ul.clean li:last-child { margin-bottom: 0; }
+    .muted { color: var(--muted); }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      color: var(--primary);
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.2px;
+    }
+    th, td {
+      padding: 7px 9px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: color-mix(in srgb, var(--card-soft) 65%, transparent);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.row-hl td {
+      background: color-mix(in srgb, var(--emerald) 9%, transparent);
+      font-weight: 600;
+    }
+    .num { text-align: right; font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+    /* Interactive Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .tab-btn {
+      padding: 6px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #061320;
+    }
+    html[data-theme="light"] .tab-btn.active { color: #ffffff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Layer Stack Diagram */
+    .layer-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      background: var(--card);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .layer-box:hover, .layer-box.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+    .flow-arrow {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      margin: 4px 0;
+    }
+
+    /* Code / File tree block */
+    .tree-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.65;
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Callout */
+    .callout {
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--card-soft);
+      font-size: 12.5px;
+    }
+    .callout-ok {
+      border-color: color-mix(in srgb, var(--emerald) 45%, var(--border));
+      background: color-mix(in srgb, var(--emerald) 10%, var(--card));
+    }
+    .callout-warn {
+      border-color: color-mix(in srgb, var(--amber) 45%, var(--border));
+      background: color-mix(in srgb, var(--amber) 10%, var(--card));
+    }
+
+    /* Bottom Deck Navigation */
+    .deck-footer {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--surface) 90%, transparent);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+    }
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .dot.active {
+      width: 22px;
+      background: var(--primary);
+    }
+
+    /* Stepper / Pipeline */
+    .step-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 980px) {
+      .step-row { grid-template-columns: 1fr; }
+    }
+    .step-card {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      background: var(--card-soft);
+    }
+    .step-tag {
+      font-family: ui-monospace, monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    /* Bar Chart SVG */
+    .bar-chart-wrap {
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    @media print {
+      .hud, .progress-track, .deck-footer, .drawer, .drawer-backdrop { display: none !important; }
+      .stage { padding: 0; max-width: 100%; }
+      .slide {
+        display: flex !important;
+        page-break-after: always;
+        box-shadow: none;
+        margin-bottom: 16px;
+        min-height: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top HUD -->
+  <header class="hud">
+    <div class="hud-left">
+      <button class="btn" id="btnOutline" title="打开目录 (M)">☰ 目录</button>
+      <span class="brand-dot"></span>
+      <span class="hud-title">OpenKnowledge × LLM Wiki × OKF</span>
+      <span class="hud-badge">对外战绩 &amp; 检索研究汇报</span>
+    </div>
+    <div class="hud-right">
+      <button class="btn" id="btnMode" title="切换 PPT 演示 / 纵览报告">▤ 纵览模式</button>
+      <button class="btn" id="btnTheme" title="切换亮/暗主题">◐ 亮/暗</button>
+      <button class="btn" id="btnFullscreen" title="全屏演示 (F)">⛶ 全屏</button>
+      <button class="btn" onclick="window.print()" title="打印或导出 PDF">⎙ 导出 PDF</button>
+    </div>
+  </header>
+
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <!-- Slide Outline Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <strong style="font-size:13px;">汇报议程（12 页）</strong>
+      <button class="btn" id="btnCloseDrawer" style="padding:3px 8px;">✕</button>
+    </div>
+    <div id="drawerList"></div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <!-- SLIDE 01: COVER -->
+    <section class="slide active" data-title="封面：OpenKnowledge × LLM Wiki × OKF 对外战绩">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">EXECUTIVE SHOWCASE · AI-NATIVE KNOWLEDGE ARCHITECTURE</div>
+          <h1>OpenKnowledge × LLM Wiki × OKF<br/>下一代 AI 知识库战绩与检索算法研究</h1>
+          <p class="subtitle">
+            从“切片盲搜、一次性失忆”的传统 RAG 向量库，跃迁至<strong>人机同源、结构即索引、实证可审计</strong>的 Markdown-CRDT 知识引擎
+          </p>
+        </div>
+        <span class="slide-num-pill">01 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-4">
+          <div class="card card-accent">
+            <div class="kpi-label">MCP 原生工具矩阵</div>
+            <div class="kpi-val c-primary mono">19 Tools</div>
+            <div class="kpi-sub">覆盖检索、图谱、CRDT 读写、规则审计、Shadow Git 回滚与技能分发</div>
+          </div>
+          <div class="card card-emerald">
+            <div class="kpi-label">工程评审集实证战绩</div>
+            <div class="kpi-val c-emerald mono">16 / 16</div>
+            <div class="kpi-sub">16 轮迭代达成原样可用 16/16、验收可执行 16/16、<strong>误导率 0/16</strong></div>
+          </div>
+          <div class="card card-violet">
+            <div class="kpi-label">2,006 页硬核规范盲测</div>
+            <div class="kpi-val c-violet mono">13.11 ms</div>
+            <div class="kpi-sub"><code>domain</code> 滑窗+章节加权 P95 延迟；留出逐问找全 <code>118/170</code>（vs 概念跳查 <code>44/170</code>）</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">默认外部向量库依赖</div>
+            <div class="kpi-val c-amber mono">0 DB</div>
+            <div class="kpi-sub">文件系统即数据库（Markdown + Git + OKF v0.2），可选本地 RRF 混合融合</div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card-soft">
+            <span class="pill pill-primary">01 · 范式升级</span>
+            <h3 style="margin-top:8px;">LLM Wiki + OKF v0.2 开放协议</h3>
+            <p class="muted" style="margin:0;font-size:12.5px;">把理解与综合前移到写入阶段，让知识产生复利；在可读性、可编辑性与导入导出便携性上全面领先闭源 Wiki 与切片 RAG。</p>
+          </div>
+          <div class="card-soft">
+            <span class="pill pill-emerald">02 · 工具与流程</span>
+            <h3 style="margin-top:8px;">MCP + Research Skill 证据闭环</h3>
+            <p class="muted" style="margin:0;font-size:12.5px;"><code>exec</code> 虚拟化简报、写时链接校验、8 步 <code>research-with-sources</code> 断点落盘，彻底杜绝无溯源幻觉。</p>
+          </div>
+          <div class="card-soft">
+            <span class="pill pill-violet">03 · 检索算法深研</span>
+            <h3 style="margin-top:8px;">Agentic Loop + 结构化证据视图</h3>
+            <p class="muted" style="margin:0;font-size:12.5px;">Orama BM25 + 多语言分词 + RRF 门禁，结合 PCIe 5.0 / NVMe 2.1 170 题盲测，验证从“命中页”到“可签发证据”的完整路径。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>技术底座：OpenKnowledge（GPL-3.0-or-later） · Google Open Knowledge Format v0.2 · Karpathy LLM Wiki Pattern</span>
+        <span>快捷键：<span class="mono">← / →</span> 翻页 · <span class="mono">M</span> 目录 · <span class="mono">F</span> 全屏</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 02: PAIN POINTS -->
+    <section class="slide" data-title="痛点剖析：RAG 与传统知识库为何“越用越乱”">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">01 · PROBLEM STATEMENT</div>
+          <h2>为什么传统知识库与切片 RAG 难以支撑高可靠 AI 协作？</h2>
+          <p class="subtitle">传统方案把“存储、索引、推理”强行割裂：人看人的一份，机器搜另一份切片副本，知识永不沉淀</p>
+        </div>
+        <span class="slide-num-pill">02 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card card-rose">
+            <div class="pill pill-rose">传统文档库（Notion / Confluence）</div>
+            <h3 style="margin-top:10px;">人力维护衰减，私有数据孤岛</h3>
+            <ul class="clean">
+              <li><strong>依赖人工整理：</strong>收集越多目录越乱，缺乏自动归纳与矛盾清理，最终沦为“剪藏垃圾堆”。</li>
+              <li><strong>厂商锁死与格式折损：</strong>数据锁在云端专有数据库；导出 Markdown 常丢失数据库属性、Callout、Base64 图片与关系链。</li>
+              <li><strong>Agent 写入难闭环：</strong>缺乏机器可读 Schema 与统一版本归因，AI 编辑难以与人类实时并发协同。</li>
+            </ul>
+          </div>
+
+          <div class="card card-rose">
+            <div class="pill pill-amber">传统切片 RAG（Vector DB）</div>
+            <h3 style="margin-top:10px;">每次查询现拼现算，失忆且黑盒</h3>
+            <ul class="clean">
+              <li><strong>零知识复利：</strong>每次提问 LLM 都像第一次见这些文档；跨 5 篇文档的分析结论随聊天窗口关闭而蒸发。</li>
+              <li><strong>机械切块破坏语境：</strong>固定 Chunk 割裂表格、条件句与跨页因果，Top-K 召回偏了则全盘皆错。</li>
+              <li><strong>双份副本漂移：</strong>向量索引不可读、不可手改，原文更新后极易过期，且新旧冲突观点混杂召回。</li>
+            </ul>
+          </div>
+
+          <div class="card card-emerald">
+            <div class="pill pill-emerald">LLM Wiki + OKF v0.2（OpenKnowledge）</div>
+            <h3 style="margin-top:10px;">写入即编译，越用越有序的活知识体</h3>
+            <ul class="clean">
+              <li><strong>知识复利沉淀：</strong>新资料摄入即整合进实体/主题页与双链，高价值问答直接沉淀回 Wiki。</li>
+              <li><strong>结构即索引（Source of Truth）：</strong>目录、Frontmatter、标准 Markdown 链接即是索引，零黑盒向量副本。</li>
+              <li><strong>人机同源协同：</strong>纯文本 `.md` + Yjs CRDT + Git 审计，既能 WYSIWYG 可视化阅读，也可让任意 Agent 精准读写。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <table>
+            <thead>
+              <tr>
+                <th>核心维度</th>
+                <th>传统知识库（Notion / 云 Wiki）</th>
+                <th>传统 RAG 向量知识库</th>
+                <th>LLM Wiki + OKF（OpenKnowledge）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>组织维护者</strong></td>
+                <td>纯靠人工（往往半途而废）</td>
+                <td>无人整理，仅靠切片相似度</td>
+                <td><strong>AI Agent 随摄入/问答持续编译，人类审校拍板</strong></td>
+              </tr>
+              <tr>
+                <td><strong>知识存储形态</strong></td>
+                <td>私有专有 DB / 富文本块</td>
+                <td>原文 + 不透明向量切片副本</td>
+                <td><strong>开放纯文本 Markdown + YAML Frontmatter + 标准链接</strong></td>
+              </tr>
+              <tr>
+                <td><strong>时间演化趋势</strong></td>
+                <td>随规模增长逐渐腐化（Decay）</td>
+                <td>新旧冲突混杂，召回噪声增大</td>
+                <td><strong>持续去重、修链与晋升，知识越用越洁净（Compounds）</strong></td>
+              </tr>
+              <tr>
+                <td><strong>人机互读与迁移</strong></td>
+                <td>导出损毁结构、强绑定平台</td>
+                <td>人类无法阅读和编辑向量索引</td>
+                <td><strong>100% 人类可读、Git 可 diff、跨工具零锁定迁移</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>参考依据：<code>docs/content/workflows/karpathy-llm-wiki.mdx</code> · <code>docs/content/reference/core-concepts.md</code></span>
+        <span>核心反转：从“Query-time 临时拼装”转向“Ingest-time 持续编译”</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 03: ARCHITECTURE & LLM WIKI + OKF -->
+    <section class="slide" data-title="总体架构：三层协同引擎 × LLM Wiki 分层流水线">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">02 · SYSTEM ARCHITECTURE</div>
+          <h2>OpenKnowledge 三层协同架构与 LLM Wiki 演进闭环</h2>
+          <p class="subtitle">点击左侧架构层查看核心能力；右侧展示在 Karpathy LLM Wiki 基础上独创的“草稿 / 定稿分离”工程扩展</p>
+        </div>
+        <span class="slide-num-pill">03 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-12">
+          <div class="col-5" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="layer-box active" data-layer="l1">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>L1 · 人类驾驶舱（Editor &amp; Cockpit）</strong>
+                <span class="pill pill-primary">WYSIWYG / 源码</span>
+              </div>
+              <div class="muted" style="font-size:12px;margin-top:4px;">桌面端（macOS/Win/Linux）&amp; Web UI：双视图瞬切、属性面板、Wiki 图谱、行内批注与时间线 Diff</div>
+            </div>
+            <div class="flow-arrow">↕ Yjs CRDT 实时收敛 · 磁盘基线合并 · 零锁死</div>
+            <div class="layer-box" data-layer="l2">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>L2 · 知识引擎（MCP Server &amp; Skills）</strong>
+                <span class="pill pill-emerald">19 个原子工具</span>
+              </div>
+              <div class="muted" style="font-size:12px;margin-top:4px;">兼容 Claude Code / Cursor / Codex / OpenCode / Antigravity 等 10+ 宿主；写前校验断链与内容规范</div>
+            </div>
+            <div class="flow-arrow">↕ 文件系统即数据库 · Shadow Git 归因</div>
+            <div class="layer-box" data-layer="l3">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>L3 · 开放存储层（OKF v0.2 + Git）</strong>
+                <span class="pill pill-violet">Portable .md</span>
+              </div>
+              <div class="muted" style="font-size:12px;margin-top:4px;">纯文本 Markdown + YAML Frontmatter + 相对链接；Git 原生同步与版本历史，随时可脱离 App 独立使用</div>
+            </div>
+
+            <div class="card-soft" id="layerDetail" style="margin-top:4px;">
+              <strong class="c-primary" id="layerTitle">L1 · 人类驾驶舱亮点</strong>
+              <p id="layerDesc" style="margin:6px 0 0;font-size:12.5px;" class="muted">
+                支持所见即所得表格（锁定表头/首列、拖拽行列表）、Mermaid 缩放画布、LaTeX 公式、HTML 沙盒实时预览；任何外部文本编辑器修改磁盘都会被实时合并进 CRDT，真正做到零锁定。
+              </p>
+            </div>
+          </div>
+
+          <div class="col-7" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <h3 style="margin:0;">OpenKnowledge 对 Karpathy LLM Wiki 的工程扩展</h3>
+                <span class="pill pill-emerald">防止过早固化（Premature Canonicalization）</span>
+              </div>
+              <div class="tree-box">your-knowledge-base/
+├── external-sources/   <span class="c-amber"># 原始资料层（不可变）：保留原文 + source_url + 抓取时间</span>
+├── research/           <span class="c-primary"># 临时研究层（status: draft）：综合分析、对比、开放问题，每条声明附本地溯源</span>
+├── articles/           <span class="c-emerald"># 权威定稿层（status: stable）：团队拍板后经 consolidate 晋升，含 supersedes 链</span>
+├── index.md            <span class="c-violet"># OKF 导航目录（可由插件自动维护，按 type 分组与链接子目录）</span>
+└── log.md              <span class="c-cyan"># Append-only 审计日志：按 YYYY-MM-DD 倒序记录每次 ingest / research / 晋升</span></div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card-soft">
+                <h3>封闭式溯源闭环（Closed-Loop Grounding）</h3>
+                <p class="muted" style="margin:4px 0 0;font-size:12.5px;">禁止在研究正文直接引用易失效的外网裸 URL；所有网页/论文必须先经 <code>ingest</code> 落盘至本地 <code>external-sources/</code>，正文用相对路径引用本地源文档，保证知识库自包含且永不失联。</p>
+              </div>
+              <div class="card-soft">
+                <h3>文件夹级本地契约（Schema Next to Action）</h3>
+                <p class="muted" style="margin:4px 0 0;font-size:12.5px;">不必手工维护巨型 <code>CLAUDE.md</code>，每个目录通过 <code>.ok/frontmatter.yml</code> 与模板（<code>.ok/templates/</code>）向 Agent 声明职责与字段格式，<code>exec("ls -A")</code> 自动感知。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>关键设计：<code>research/</code> 与 <code>articles/</code> 显式分层，未拍板探索不污染正式决策源</span>
+        <span>依据：<code>docs/content/workflows/karpathy-llm-wiki.mdx</code> · <code>docs/content/workflows/supporting-open-knowledge-format.mdx</code></span>
+      </div>
+    </section>
+
+    <!-- SLIDE 04: READABILITY -->
+    <section class="slide" data-title="优势维度一：可读性（人机同源 × OKF 语义契约）">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">03 · READABILITY ADVANTAGE</div>
+          <h2>可读性：打破“人类看文档、机器读向量切片”的双重黑盒</h2>
+          <p class="subtitle">OKF v0.2 + LLM Wiki 让知识库同时具备“人类杂志级阅读体验”与“Agent 结构化简报洞察”</p>
+        </div>
+        <span class="slide-num-pill">04 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <span class="pill pill-primary">面向人类读者 · 所见即所得 + 全链路溯源</span>
+            <h3 style="margin-top:10px;">零黑盒、强结构、富媒体直出</h3>
+            <ul class="clean">
+              <li><strong>WYSIWYG 与源码无缝同频：</strong>默认 Notion 级排版体验（Callout、数学公式、Mermaid 流程图、PDF/音视频内嵌、<code>html preview</code> 交互沙盒），<code>Cmd+Option+M</code> 瞬间切回纯文本源码。</li>
+              <li><strong>图谱与反向链接自动生成：</strong>写一次标准链接，目标文档自动挂载 Backlink，侧边栏直观浏览知识网络与 Hub 核心节点。</li>
+              <li><strong>OKF 信任与时效一目了然：</strong>通过 <code>generated</code>（谁生成）、<code>verified</code>（谁复核）、<code>sources</code>（引用来源）与 <code>stale_after</code>（过期时间，带 UTC 偏移 ISO 8601），人类一眼识别信息可信度与新鲜度。</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="pill pill-emerald">面向 AI Agent · 虚拟化读取简报</span>
+            <h3 style="margin-top:10px;">Every Read is a Briefing（每次读取即简报）</h3>
+            <ul class="clean">
+              <li><strong>目录即导览：</strong><code>exec("ls -A")</code> 不仅返回文件名，还附带文件夹职责描述、可用模板与各文档最新修改摘要。</li>
+              <li><strong>文件读取带图谱上下文：</strong><code>exec("cat")</code> 与 <code>exec("grep")</code> 返回正文的同时，虚拟化附带 Frontmatter、<strong>入链/出链数</strong>、近期变更归因及未解决评论。</li>
+              <li><strong>机器可读 Schema 自动通告：</strong>开启 OKF 插件后自动在 <code>.ok/okf/*.schema.json</code> 生成精确 JSON Schema，Agent 先读合约再写作，杜绝乱编字段名。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card card-soft">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>OKF v0.2 极简开放规范 vs 传统专有格式</strong>
+            <span class="pill pill-violet">Google Open Knowledge Format v0.2</span>
+          </div>
+          <div class="grid-3">
+            <div>
+              <div class="kpi-label">1. 极低准入门槛</div>
+              <p class="muted" style="margin:4px 0 0;font-size:12px;">每个非保留 <code>.md</code> 只需可解析的 YAML Frontmatter 和非空 <code>type</code> 字段；类型词表完全开放，不强迫套进死板分类。</p>
+            </div>
+            <div>
+              <div class="kpi-label">2. 11 条无阻塞健康检查</div>
+              <p class="muted" style="margin:4px 0 0;font-size:12px;"><code>okf</code> 插件实时提示 <code>no-wiki-links</code>、<code>log-shape</code>、<code>frontmatter-provenance</code>、<code>project-no-mdx</code> 等建议，仅警告不拦截保存。</p>
+            </div>
+            <div>
+              <div class="kpi-label">3. 对比 RAG 切片可读性</div>
+              <p class="muted" style="margin:4px 0 0;font-size:12px;">RAG 的向量数据库对人完全不可读、无法审查召回依据；LLM Wiki 的每一页综合结论、索引与变更日志全都是标准人类语言。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>核心对比：RAG 索引“只进不出、人不可读”；OKF + LLM Wiki “所存即所读，人机同阅一页纸”</span>
+        <span>依据：<code>docs/content/plugins/okf.mdx</code> · <code>docs/content/reference/agentic-search.mdx</code></span>
+      </div>
+    </section>
+
+    <!-- SLIDE 05: EDITABILITY -->
+    <section class="slide" data-title="优势维度二：可编辑性（CRDT 人机共编 × 写时防冲突）">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">04 · EDITABILITY ADVANTAGE</div>
+          <h2>可编辑性：从“RAG 只读难纠错”到“Yjs CRDT 人机无冲突共编”</h2>
+          <p class="subtitle">传统 RAG 知识库发现回答错了只能重建索引或加补丁 Prompt；OpenKnowledge 让人类与多路 Agent 在同一文档实时共写并可秒级回滚</p>
+        </div>
+        <span class="slide-num-pill">05 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>三端同源实时收敛（Yjs CRDT + 磁盘三方合并）</h3>
+            <ul class="clean">
+              <li><strong>多端编辑自动合并：</strong>你在 WYSIWYG 界面改表、Agent 通过 MCP <code>edit</code> 补段落、同事在外部编辑器或 Git Pull 改磁盘文件——底层基于 Yjs CRDT 与磁盘基线比对自动融合，告别“谁后保存谁覆盖”。</li>
+              <li><strong>精准局部编辑而非整篇重写：</strong>MCP 提供 <code>edit({ find, replace, occurrence })</code> 正文精准替换与 <code>edit({ frontmatter })</code> 元数据 merge-patch（传 <code>null</code> 删除字段），避免全量覆写误伤。</li>
+              <li><strong>并发覆写保护：</strong><code>write</code> 的 <code>replace</code> 模式在检测到最近数秒另有写入者时会拒绝盲覆盖，引导改用 <code>append</code> / <code>prepend</code> 或重读后编辑。</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>写后状态机与零静默丢失护栏</h3>
+            <table>
+              <thead>
+                <tr><th>写结果 <code>outcome</code></th><th>落盘状态</th><th>Agent 下一步 (<code>nextStep</code>)</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>applied</code></td><td>已落盘</td><td>继续（若有 <code>content-divergence</code> 则重读）</td></tr>
+                <tr><td><code>merged-first</code></td><td>已落盘</td><td>磁盘外部改动已先合并，<code>re-read</code> 后再改</td></tr>
+                <tr><td><code>both-kept</code></td><td>已落盘</td><td>同块冲突双版本保留，切勿重复写入</td></tr>
+                <tr><td><code>projection-held</code></td><td>内存已收</td><td>等待异步刷盘，切勿重发写请求</td></tr>
+                <tr><td><code>refused</code></td><td>未落盘</td><td>按 <code>retry</code> / <code>re-read</code> / <code>none</code> 明确处置</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card-soft">
+            <span class="pill pill-emerald">写时图谱自愈</span>
+            <h3 style="margin-top:8px;"><code>move</code> 自动更新全库引用</h3>
+            <p class="muted" style="margin:0;font-size:12px;">重命名或移动页面时，自动同步改写所有引用它的文档链接并保留显示别名；<code>write</code>/<code>edit</code> 实时返回 <code>brokenLinks</code> 与孤儿页提示。</p>
+          </div>
+          <div class="card-soft">
+            <span class="pill pill-primary">Shadow Git 时间线</span>
+            <h3 style="margin:8px 0 0;">归因追踪 + 秒级回滚</h3>
+            <p class="muted" style="margin:0;font-size:12px;">每次 Agent 修改都附带 ≤80 字符 <code>summary</code> 与作者归因进入影库历史；支持 <code>checkpoint</code> 建快照与 <code>restore_version</code> 无损回退。</p>
+          </div>
+          <div class="card-soft">
+            <span class="pill pill-violet">评论驱动 AI 批改</span>
+            <h3 style="margin-top:8px;">Comments → Agent 批量解决</h3>
+            <p class="muted" style="margin:0;font-size:12px;">人类像审阅文档一样划词留言，Agent 通过 <code>exec</code> 感知未解决评论并定向修改，人类无需手写长 Prompt 复述上下文。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>对比传统 RAG：向量片段错误无法“原地编辑修正”；OpenKnowledge 改字即生效，索引随文件秒级增量更新</span>
+        <span>依据：<code>docs/content/reference/mcp.mdx</code> · <code>docs/content/features/timeline-and-recovery.mdx</code></span>
+      </div>
+    </section>
+
+    <!-- SLIDE 06: IMPORT & EXPORT / PORTABILITY -->
+    <section class="slide" data-title="优势维度三：导入导出便捷性与零厂商锁定">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">05 · PORTABILITY · IMPORT &amp; EXPORT</div>
+          <h2>导入导出的极致便捷：进得来、带得走、发得出</h2>
+          <p class="subtitle">点击下方标签切换视角，对比 OpenKnowledge + OKF 在数据迁移、格式兼容与团队分发上的工程便利性</p>
+        </div>
+        <span class="slide-num-pill">06 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="tabs" data-tab-group="portability">
+          <button class="tab-btn active" data-tab="import">1. 一键导入迁移（Obsidian / Notion / GitHub）</button>
+          <button class="tab-btn" data-tab="export">2. 无损导出与 OKF 跨端零锁定</button>
+          <button class="tab-btn" data-tab="share">3. 分享、单文件预览与一键变 PPT</button>
+        </div>
+
+        <div class="tab-panel active" data-tab-group="portability" data-tab="import">
+          <div class="grid-3">
+            <div class="card card-emerald">
+              <span class="pill pill-emerald">Obsidian Vault</span>
+              <h3 style="margin-top:8px;">零拷贝原位打开 · 一键无损退出</h3>
+              <ul class="clean">
+                <li>直接选择现有 Vault 目录即可使用，<strong>不移动、不重命名、不破坏原有语法</strong>（字节级保留）。</li>
+                <li>完整兼容 <code>[[WikiLinks]]</code>、<code>#tag</code>、YAML Frontmatter、15 种 Callouts、<code>==高亮==</code>、<code>%%注释%%</code>、LaTeX 与 Mermaid。</li>
+                <li>自身状态隔离在 <code>.ok/</code>，忽略 <code>.obsidian/</code>；执行 <code>ok deinit</code> 即可彻底清理且 Markdown 毫发无损。</li>
+              </ul>
+            </div>
+            <div class="card card-accent">
+              <span class="pill pill-primary">Notion 导出包</span>
+              <h3 style="margin-top:8px;"><code>ok migrate notion</code> 幂等自动清洗</h3>
+              <ul class="clean">
+                <li>默认 dry-run 预览，加 <code>--apply</code> 安全落盘，支持按 <code>links / frontmatter / callouts / images / tables</code> 粒度筛选。</li>
+                <li><strong>自动修复 5 大顽疾：</strong><code>_all.csv</code> 数据库转 Markdown 表格、属性升格 YAML Frontmatter、<code>&lt;aside&gt;</code> 转原生 Callout、URL 百分号解码、Base64 图片抽离为本地文件。</li>
+              </ul>
+            </div>
+            <div class="card">
+              <span class="pill pill-violet">GitHub / 技能导入</span>
+              <h3 style="margin-top:8px;"><code>ok clone</code> &amp; <code>ok skills import</code></h3>
+              <ul class="clean">
+                <li><code>ok clone &lt;owner/repo&gt; -b &lt;branch&gt;</code> 一键拉取公开或私有知识库并启动编辑服务（内置不安全软链拦截）。</li>
+                <li><code>ok skills import</code> 支持从 <code>skills.sh</code>、GitHub 或本地路径导入技能，自动写入 <code>.agents/skills/</code> 与锁定来源 <code>.ok/skills-lock.json</code>，脚本默认不执行保安全。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-tab-group="portability" data-tab="export">
+          <div class="grid-2">
+            <div class="card">
+              <h3>零导出步骤：磁盘本身就是标准开放数据包</h3>
+              <ul class="clean">
+                <li><strong>彻底告别专有导出：</strong>传统知识库需要定时“导出全库 Zip”防跑路；OpenKnowledge 的整个目录原本就是标准 <code>.md</code> + 资源文件 + Git 仓库，随时直接拷贝、打包或被 VS Code / Obsidian / GitHub / 静态站点工具直接读取。</li>
+                <li><strong>相对路径链接保障跨平台不碎：</strong>推荐 <code>[text](./sibling.md)</code> 相对路径，天然兼容 GitHub、Obsidian 与各类文档生成器。</li>
+                <li><strong>表格 GFM 标准兼容：</strong>单元格内换行自动存为标准 <code>&lt;br /&gt;</code>，确保在所有 Markdown 解析器中不破版。</li>
+              </ul>
+            </div>
+            <div class="card card-violet">
+              <h3>OKF v0.2 插件：持续守护跨消费端可移植性</h3>
+              <ul class="clean">
+                <li><strong>实时防锁死预警：</strong>自动标出其他 OKF 工具可能无法解析的写法（如 <code>okf/no-wiki-links</code>、<code>okf/project-no-mdx</code>、非标准时间戳或保留文件名大小写问题）。</li>
+                <li><strong>自动索引生成：</strong>可选开启 <code>Maintain index.md</code>，为每个文件夹自动维护按 <code>type</code> 分类的导航索引，并在 Git 中自动配置 <code>merge=union</code> 减少多人合并冲突。</li>
+                <li><strong>与 GBrain 等引擎双向互通：</strong>同一份 Vault 可直接交由 <code>gbrain sync --repo</code> 做外部数据库索引与调度，各取所长。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-tab-group="portability" data-tab="share">
+          <div class="grid-3">
+            <div class="card">
+              <span class="pill pill-primary">一键深度分享</span>
+              <h3 style="margin-top:8px;">GitHub-backed <code>Share</code> 链接</h3>
+              <p class="muted" style="margin:4px 0 0;font-size:12.5px;">生成 <code>openknowledge.ai/d/...</code> 分享链接，自动校验本地是否落后或未推送（<code>current / stale / absent</code>）；接收方一键在桌面端拉起对应分支与页面，无写权限也能自动开启 Pull-only 同步。</p>
+            </div>
+            <div class="card">
+              <span class="pill pill-emerald">零脚手架快开</span>
+              <h3 style="margin:8px 0 0;"><code>ok &lt;file.md&gt;</code> 单文件即开即走</h3>
+              <p class="muted" style="margin:4px 0 0;font-size:12.5px;">在任意目录双击或执行 <code>ok notes.md</code>，启动临时单文件会话——不在原目录写入任何 <code>.ok/</code> 脚手架或 Git 文件，关闭即清理，未编辑则字节级零改动。</p>
+            </div>
+            <div class="card">
+              <span class="pill pill-violet">文档直接变 PPT</span>
+              <h3 style="margin:8px 0 0;">Slidev 插件实时演播</h3>
+              <p class="muted" style="margin:4px 0 0;font-size:12.5px;">在文档 Frontmatter 加一句 <code>slides: true</code>，即可用独立窗口将同一份 Markdown 渲染为 Slidev 演示文稿，边改知识库文档边刷新幻灯片。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>迁移实测结论：从 Obsidian 零成本迁入、从 Notion 一键清洗迁入、向任何 OKF 消费端与 Git 生态零损耗迁出</span>
+        <span>依据：<code>docs/content/migrate/obsidian.mdx</code> · <code>notion.mdx</code> · <code>features/share.mdx</code> · <code>plugins/slidev.mdx</code></span>
+      </div>
+    </section>
+
+    <!-- SLIDE 07: MCP + RESEARCH SKILL -->
+    <section class="slide" data-title="核心武器：MCP 19 工具体系 × Research Skill 证据闭环">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">06 · MCP &amp; RESEARCH SKILL</div>
+          <h2>MCP 19 工具契约 + Research Skill：让 Agent 研究可审计、抗崩溃</h2>
+          <p class="subtitle">严禁 Agent 用裸文件工具绕过平台，统一经 MCP 享受图谱感知与 CRDT 保护；配合 <code>research-with-sources</code> 实现断点安全研究</p>
+        </div>
+        <span class="slide-num-pill">07 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-12">
+          <div class="col-5 card">
+            <h3>OpenKnowledge MCP Server · 19 Tools 全景</h3>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+              <div class="card-soft">
+                <div class="kpi-label c-primary">检索与图谱导航 (3)</div>
+                <div style="font-size:12px;margin-top:3px;"><code>search</code>（BM25/混合排序）· <code>exec</code>（沙盒直读+简报富化）· <code>links</code>（<code>backlinks</code>/<code>forward</code>/<code>dead</code>/<code>orphans</code>/<code>hubs</code>/<code>suggest</code>）</div>
+              </div>
+              <div class="card-soft">
+                <div class="kpi-label c-emerald">CRDT 原子读写 (4)</div>
+                <div style="font-size:12px;margin-top:3px;"><code>write</code>（单篇/批量/模板/资源）· <code>edit</code>（正文替换/Frontmatter 合并）· <code>delete</code> · <code>move</code>（自动修链）</div>
+              </div>
+              <div class="card-soft">
+                <div class="kpi-label c-amber">质量校验与审计 (2)</div>
+                <div style="font-size:12px;margin-top:3px;"><code>lint</code>（markdownlint / schema / OKF + <code>fix: true</code> 原位修复）· <code>audit</code>（全库规范+断链一体扫描）</div>
+              </div>
+              <div class="card-soft">
+                <div class="kpi-label c-violet">版本归因与协作分享 (5)</div>
+                <div style="font-size:12px;margin-top:3px;"><code>history</code> · <code>checkpoint</code> · <code>restore_version</code> · <code>preview_url</code> · <code>share_link</code></div>
+              </div>
+              <div class="card-soft">
+                <div class="kpi-label c-cyan">技能编排与系统发现 (5)</div>
+                <div style="font-size:12px;margin-top:3px;"><code>skills</code> · <code>install</code>（多宿主复制/软链）· <code>import</code> · <code>config</code> · <code>palette</code>（组件 Schema 与嵌件）</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-7 card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 style="margin:0;"><code>research-with-sources</code> Skill · 8 步证据流水线</h3>
+                <span class="pill pill-emerald">支持 Supervised / Headless 双模式</span>
+              </div>
+              <p class="muted" style="font-size:12px;margin:4px 0 10px;">解决 Agent 做研究时“跳过查重直接乱搜、上下文压缩丢失中间成果、混杂主观猜测与外部事实”三大通病。</p>
+
+              <div class="step-row">
+                <div class="step-card">
+                  <div class="step-tag">STEP 0-1</div>
+                  <strong style="font-size:12px;">建档 + 存量扫描</strong>
+                  <div class="muted" style="font-size:11.5px;">先建阻塞任务链，再用 <code>exec</code> 扫全库判断是否已覆盖（Path A 新建 / B 直答 / C 增量扩展）。</div>
+                </div>
+                <div class="step-card">
+                  <div class="step-tag">STEP 2-3</div>
+                  <strong style="font-size:12px;">定界门禁 + 逐篇 Ingest</strong>
+                  <div class="muted" style="font-size:11.5px;">先议定 Rubric 再抓外网；每抓一篇立即落盘到 <code>external-sources/</code>，拒绝批量攒在上下文。</div>
+                </div>
+                <div class="step-card">
+                  <div class="step-tag">STEP 4-5</div>
+                  <strong style="font-size:12px;">边读边写断点续传</strong>
+                  <div class="muted" style="font-size:11.5px;">先建骨架再逐源 <code>edit</code> 填充 <code>research/</code> 草稿；遇限流/崩溃可从文档断点无缝恢复。</div>
+                </div>
+                <div class="step-card">
+                  <div class="step-tag">STEP 6-8</div>
+                  <strong style="font-size:12px;">强链接 + 全库校验</strong>
+                  <div class="muted" style="font-size:11.5px;">补齐双链、沉淀高价值 Q&amp;A，强制过 <code>lint</code>/<code>audit</code> 与 <code>sources:</code> 一致性检查。</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="callout callout-ok">
+              <strong>兄弟技能闭环：</strong>研究定型并经团队明确拍板后，才由 <code>consolidate-notes</code> 执行晋升（必须回答“选了什么 / 淘汰了什么 / 为什么”三问门禁），生成 <code>articles/</code> 定稿并在 Frontmatter 写入 <code>supersedes:</code> 链，将原研究标记为 <code>status: deprecated</code> 留档可查。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>多宿主自动投递：<code>ok seed --pack knowledge-base</code> 自动同步至 <code>.claude/skills</code>、<code>.cursor/skills</code> 等目录</span>
+        <span>依据：<code>packages/server/assets/skills/packs/knowledge-base/research/SKILL.md</code> · <code>consolidate/SKILL.md</code></span>
+      </div>
+    </section>
+
+    <!-- SLIDE 08: RETRIEVAL ENGINE (FROM 6404261f PART 1-2) -->
+    <section class="slide" data-title="检索算法研究（一）：Agentic Loop 与生产混合排序引擎">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">07 · RETRIEVAL ALGORITHM ARCHITECTURE · 6404261f</div>
+          <h2>检索算法核心哲学与生产级混合排序引擎</h2>
+          <p class="subtitle">涵盖 <code>packages/core</code> 与 <code>packages/server</code> 生产实现：默认无需向量库，靠 Agent 多步循环 + 精调词法阶梯 + 可选 RRF 门禁</p>
+        </div>
+        <span class="slide-num-pill">08 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card card-accent">
+            <span class="pill pill-primary">架构哲学 · 默认零向量库</span>
+            <h3 style="margin-top:8px;">Retrieval is a Loop（多步迭代替代单次 Top-K 赌博）</h3>
+            <ul class="clean">
+              <li><strong>多工具协同循环：</strong><code>search</code>（BM25 排序定位）→ <code>exec</code>（沙盒 <code>grep</code>/<code>ls</code>/<code>cat</code>/<code>find</code> 直读磁盘）→ <code>links</code>（沿 <code>backlinks</code>/<code>hubs</code> 跳查）。单步命中偏了只需再迭代一步，而非整条回答崩溃。</li>
+              <li><strong>Author-Defined Index：</strong>目录树、标题、文件夹 Frontmatter 描述与双向链接本身就是实时索引，无需二次抽取和同步副本。</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="pill pill-emerald">多语言全文引擎 · workspace-search.ts</span>
+            <h3 style="margin-top:8px;">Orama BM25 + 非拉丁分词补强 + 密集字符防误召回</h3>
+            <ul class="clean">
+              <li><strong><code>Intl.Segmenter</code> 补全切词：</strong>在 Orama 英文分词器检测到被丢弃脚本字符（<code>DROPPED_SCRIPT_CHAR</code>）时自动调用 <code>Intl.Segmenter</code> 补充切词并去重。</li>
+              <li><strong>精细容错控制（<code>toleranceFor</code>）：</strong>对 CJK/泰语/高棉语等密集文字（<code>DENSE_SCRIPT_CHAR</code>）或长度 <code>&lt; 4</code> 的查询将编辑距离容错强制归零，仅长非密集字符 <code>full_text</code> 启用 <code>tolerance: 1</code>。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>意图分离 &amp; 严格词法阶梯（<code>lexicalBracket</code>）</h3>
+            <ul class="clean">
+              <li><strong>字段权重（<code>searchBoost</code>）：</strong><code>title: 8</code> &gt; <code>name: 7</code> &gt; <code>path: 5</code> &gt; <code>pathSegments: 4</code> &gt; <code>content: 1</code>；<code>omnibar</code>/<code>autocomplete</code> 不扫正文。</li>
+              <li><strong>6 档词法分阶：</strong>标题/文件名全等 <code>700</code> &gt; 路径全等 <code>650</code> &gt; 前缀 <code>600</code> &gt; 路径段前缀 <code>550</code> &gt; 标题/文件名字串 <code>500</code> &gt; 路径子串 <code>450</code>（隐藏文件 <code>×0.5</code>）。</li>
+              <li><strong>双排序策略：</strong><code>navigation</code>（<code>lexical×1000 + bodyNorm + recencyNorm</code>，类别配额 6/4/3/3）vs <code>relevance</code>（<code>lexical + fullText×20 + recency(0..50)</code>，非 Markdown 文件降权 <code>60</code>）。</li>
+            </ul>
+          </div>
+
+          <div class="card card-violet">
+            <h3>可选语义混合检索（RRF 融合 + 严格回归门禁）</h3>
+            <ul class="clean">
+              <li><strong>长块策略与增量缓存：</strong>按 <code>CHUNK_TARGET_CHARS = 8000</code>、<code>OVERLAP = 400</code>、<code>MAX = 80</code> 切分，取文档内 chunk 余弦相似度最大值；向量按内容哈希缓存在 <code>.ok/local/</code>。</li>
+              <li><strong><code>rankWithVector</code> 融合规则：</strong><code>lexical &gt; 0</code> 词法命中永远排在纯语义召回之前，防止语义噪声冲掉明确标题；其余按 <code>1/(k+bm25Rank) + 1/(k+vecRank)</code>（<code>k=60</code>，候选上限 <code>64</code>）融合；8s 超时自动退回纯词法。</li>
+              <li><strong><code>semantic-eval.ts</code> 离线门禁：</strong>tune 集网格搜索 <code>RRF_K_GRID = [10,20,40,60,80,120]</code>；留出集硬门槛要求 <strong>MRR 增益 ≥ 0.05、Recall@5 增益 ≥ 0.08、<code>lexical-strong</code> 退步 ≤ 0.03</strong>。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>工程原则：语义向量仅作为 <code>full_text</code> 的可选补充信号（默认关闭），绝不牺牲精确词法命中与本地隐私</span>
+        <span>依据：<code>packages/core/src/search/workspace-search.ts</code> · <code>packages/server/src/embeddings/eval/semantic-eval.ts</code></span>
+      </div>
+    </section>
+
+    <!-- SLIDE 09: SSD EVALUATION BENCHMARK (FROM 6404261f PART 3A) -->
+    <section class="slide" data-title="检索算法研究（二）：2,006 页规范检索 6 方案盲测对照">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">08 · EMPIRICAL RETRIEVAL BENCHMARK · 6404261f</div>
+          <h2>专项检索实证：PCIe 5.0 + NVMe 2.1 六种方案盲测对照</h2>
+          <p class="subtitle">覆盖 <strong>PCIe Base 5.0 v1.0（1,299 页）+ NVMe Base 2.1（707 页）</strong>，共 170 题 / 340 个原问与改写问法（开发 78 题 / 留出 85 题，金标页严格隔离，Top-5 页）</p>
+        </div>
+        <span class="slide-num-pill">09 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-12">
+          <div class="col-7 card">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <strong style="font-size:13px;">留出盲测集（Held-out）关键指标交互对比</strong>
+              <div class="tabs" style="margin:0;">
+                <button class="tab-btn active" data-metric="perQuery">逐问找全 / 170</button>
+                <button class="tab-btn" data-metric="both">双问全对 / 85</button>
+                <button class="tab-btn" data-metric="mrr">MRR@5</button>
+                <button class="tab-btn" data-metric="p95">P95 延迟 (ms)</button>
+              </div>
+            </div>
+            <div class="bar-chart-wrap" id="benchChart"></div>
+            <div class="callout callout-warn" style="margin-top:10px;">
+              <strong>反过拟合关键发现：</strong><code>refined</code> 在开发集通过继续挖术语和邻页加权把双问全对刷到 <code>51/78</code>，但在未见过的留出集仍停在 <code>45/85</code>，且逐问找全（117 vs 118）、MRR@5（0.473 vs 0.491）和延迟（<strong>36.01 ms vs 13.11 ms</strong>）全部劣于更简洁的 <code>domain</code>！
+            </div>
+          </div>
+
+          <div class="col-5 card" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <h3>完整实验对比表（SQLite FTS5 · Top-5 页）</h3>
+              <table style="margin-top:6px;">
+                <thead>
+                  <tr>
+                    <th>检索方案</th>
+                    <th class="num">开发/78</th>
+                    <th class="num">留出/85</th>
+                    <th class="num">逐问/170</th>
+                    <th class="num">MRR@5</th>
+                    <th class="num">P95</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>概念检索+原文页链接</td>
+                    <td class="num">7</td><td class="num">18</td><td class="num">44</td><td class="num">0.143</td><td class="num">40.38ms</td>
+                  </tr>
+                  <tr>
+                    <td>整页 BM25</td>
+                    <td class="num">33</td><td class="num">32</td><td class="num">98</td><td class="num">0.402</td><td class="num">1.18ms</td>
+                  </tr>
+                  <tr>
+                    <td>整页+中英术语扩展</td>
+                    <td class="num">42</td><td class="num">39</td><td class="num">112</td><td class="num">0.458</td><td class="num">1.45ms</td>
+                  </tr>
+                  <tr class="row-hl">
+                    <td><strong><code>domain</code>（推荐基线）</strong></td>
+                    <td class="num">44</td><td class="num c-emerald"><strong>45</strong></td><td class="num c-emerald"><strong>118</strong></td><td class="num">0.491</td><td class="num">13.11ms</td>
+                  </tr>
+                  <tr>
+                    <td>整页+段落等权 <code>fusion</code></td>
+                    <td class="num">47</td><td class="num">43</td><td class="num">116</td><td class="num"><strong>0.495</strong></td><td class="num">15.86ms</td>
+                  </tr>
+                  <tr>
+                    <td>二次挖掘+邻页 <code>refined</code></td>
+                    <td class="num"><strong>51</strong></td><td class="num">45</td><td class="num">117</td><td class="num">0.473</td><td class="num">36.01ms</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card-soft" style="margin-top:10px;">
+              <div class="kpi-label c-emerald">为什么 <code>domain</code> 胜出？</div>
+              <ul class="clean" style="font-size:12px;">
+                <li><strong>90 词滑窗（stride=65）：</strong>比整页聚焦，又保留局部条款完整度。</li>
+                <li><strong>章节标题 1.6x 加权：</strong>先取 Top-200 段落再按页聚合最优分。</li>
+                <li><strong>概念摘要跳查在 PCIe 留出集仅 0/42：</strong>因为概念页只引到文件级而非精确页码，无法替代精准段落检索。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>测试集纪律：按 32 个协议主题严格切分开发与留出集（PCIe 44/44、NVMe 37/45），同协议金标页交集为 0</span>
+        <span>依据：<code>examples/ssd-evaluation/spec-retrieval-study.md</code> · <code>retrieval_trial.py</code></span>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: EVIDENCE VIEW EVOLUTION (FROM 6404261f PART 3B) -->
+    <section class="slide" data-title="检索算法研究（三）：从“找对页”到“16/16 零误导结构化证据”">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">09 · FROM CHUNKS TO STRUCTURED EVIDENCE · 6404261f</div>
+          <h2>找对页 ≠ 能答对：从片段检索到 16/16 零误导结构化证据视图</h2>
+          <p class="subtitle">实验证实 <code>domain</code> 虽在 <code>118/170</code> 次找全金标页，但单段预览含全短锚仅 <code>66/170</code>、多页综合题仅 <code>2/8</code>；16 轮工程迭代重构了 MCP 返回形态</p>
+        </div>
+        <span class="slide-num-pill">10 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="step-row">
+          <div class="card">
+            <span class="pill">Stage 1 · classic</span>
+            <h3 style="margin-top:8px;">传统固定文本切片</h3>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">返回约 548 字符截断摘要。易切掉图表标题、跨页表格续行与并列前提条件，导致模型断章取义。</p>
+          </div>
+          <div class="card">
+            <span class="pill pill-primary">Stage 2 · bounded</span>
+            <h3 style="margin-top:8px;">书签/图表边界动态扩窗</h3>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">沿章节书签、图表标题、列表引句扩窗（中位 548→948 字符，上限 1,000），附 <code>adjacent_pages_at_excerpt_edge</code> 跨页提醒；103/103 逐字可复现。</p>
+          </div>
+          <div class="card">
+            <span class="pill pill-violet">Stage 3 · outcomes</span>
+            <h3 style="margin-top:8px;">编码表与条件句结构化</h3>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">自动抽取页内 <code>value_table</code>（隔离同页如 DSTC vs DSTR 字段）、起止行号、<code>check_previous/next_page</code> 与 <code>condition_lines</code>。</p>
+          </div>
+          <div class="card card-emerald">
+            <span class="pill pill-emerald">Stage 4 · decision / verified</span>
+            <h3 style="margin-top:8px;">邻页字面核验 + 硬件核算</h3>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">新增 <code>read_spec_context</code> / <code>read_spec_conditions</code> / <code>find_spec_conditions</code> 与 <code>check_doorbell_layout</code> 字节槽位核对，一次取证即签发。</p>
+          </div>
+        </div>
+
+        <div class="grid-12">
+          <div class="col-8 card">
+            <h3>16 轮工程迭代关键跃迁（<code>field-usable-v2</code> → <code>field-usable-v16</code>）</h3>
+            <table style="margin-top:6px;">
+              <thead>
+                <tr><th>里程碑轮次</th><th>核心检索 / MCP / Skill 改进动作</th><th>实测效果跃迁</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>v2 – v5</code></td>
+                  <td>限定现场对象与条款边界 → MCP 拆出结果表与续行 → 收束首答仅给当前动作</td>
+                  <td>可用答卷提升，逐步剥离无关推测与事后读数误用</td>
+                </tr>
+                <tr>
+                  <td><code>v6 – v7</code></td>
+                  <td>增加时序窗口核验（<code>read_spec_transition</code>）与相邻字段条件补齐</td>
+                  <td>当批误导归 0；v7 达成 <strong>16/16 原样可用</strong>（双阶段耗时略升）</td>
+                </tr>
+                <tr>
+                  <td><code>v8 – v11</code></td>
+                  <td>合并一次取证与签发 + 门铃字节边界核算 + 批准与实测独立核对</td>
+                  <td>交卷中位数降至 <strong>24.695 秒</strong>；消除门铃容量与可互换批准误导</td>
+                </tr>
+                <tr class="row-hl">
+                  <td><strong><code>v15 – v16</code>（定版）</strong></td>
+                  <td>同次事件窗口关联错误日志、原始 Admin SQE/CQE 配对存档、精准预取 Flush/DNR/IDLP</td>
+                  <td><strong>原样可用 16/16 · 验收可执行 16/16 · 误导 0/16 · 同题提速 2.02 秒</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="col-4 card card-accent" style="display:flex;flex-direction:column;justify-content:center;">
+            <div class="kpi-label c-primary">实证核心结论</div>
+            <div class="kpi-val c-emerald mono" style="font-size:36px;">0 / 16 误导</div>
+            <p class="muted" style="font-size:12.5px;margin:6px 0 0;">
+              只优化 Top-K 召回率无法解决工程问答的幻觉问题。真正把可用率推向 <strong>16/16</strong> 的，是<strong>“受控预算 + 整页可回溯 + 边界/表格/条件句结构化证据视图”</strong>的端到端检索工程。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>配套工具规范：强制保留 1-based PDF 页码与行号，跨页或缺少实测数据时诚实拒答/列复验门槛，绝不编造值</span>
+        <span>依据：<code>examples/ssd-evaluation/evidence-context.md</code> · <code>studies/iteration-history.json</code></span>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: DECISION MATRIX (FROM 6404261f PART 4) -->
+    <section class="slide" data-title="落地选型建议：三类知识库架构决策矩阵">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">10 · ARCHITECTURE RECOMMENDATIONS · 6404261f</div>
+          <h2>不同知识库场景的工程选型建议</h2>
+          <p class="subtitle">不搞“全场景一刀切向量库”，按文档形态、精度要求与数据规模匹配最经济稳定的架构</p>
+        </div>
+        <span class="slide-num-pill">11 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card card-emerald">
+            <span class="pill pill-emerald">场景 A · 通用 Markdown / LLM Wiki</span>
+            <h3 style="margin-top:10px;">团队文档、研究笔记、Codebase Wiki</h3>
+            <ul class="clean">
+              <li><strong>默认架构：</strong>零向量库！靠显式目录 + <code>.ok/frontmatter.yml</code> + 双向链接 + Orama BM25 + <code>exec grep</code> 循环。</li>
+              <li><strong>何时加语义：</strong>仅在高频出现“无共同关键词的概念联想”时，按项目本地开启 Semantic Search（<code>lexical &gt; 0</code> 仍绝对置顶 + RRF）。</li>
+              <li><strong>隐私边界：</strong>可通过 <code>baseUrl</code> 指向本地 Ollama / vLLM / LM Studio，核心文档零外发。</li>
+            </ul>
+          </div>
+
+          <div class="card card-accent">
+            <span class="pill pill-primary">场景 B · 高精度专业规范库</span>
+            <h3 style="margin-top:10px;">长篇 PDF 协议、硬件/合规/工程手册</h3>
+            <ul class="clean">
+              <li><strong>检索核心：</strong>按协议与版本隔离语料池，采用 <strong><code>domain</code>（90 词滑窗 + 1.6x 章节权重 + 中英术语/缩写扩展）</strong>。</li>
+              <li><strong>证据返回：</strong>绝不只吐固定 chunk；必须带 1-based 页码/行号、书签、跨页边界与编码表索引，并保留整页读取工具。</li>
+              <li><strong>评测方法：</strong>按主题严格切分开发集与留出集（金标页互斥），同时测原问法与改写问法双问找全率。</li>
+            </ul>
+          </div>
+
+          <div class="card card-violet">
+            <span class="pill pill-violet">场景 C · 大规模实体记忆库 / CRM</span>
+            <h3 style="margin-top:10px;">海量人员、公司、会议历史图谱</h3>
+            <ul class="clean">
+              <li><strong>人机分工：</strong>参考 <code>entity-vault</code>（GBrain 兼容工作流），让 OpenKnowledge 担任<strong>人类可审阅、可纠错、Git 可追踪</strong>的 Markdown 驾驶舱。</li>
+              <li><strong>重型引擎协同：</strong>把规模化 Postgres/PGLite 存储、自动图谱抽取与后台持续嵌入/混合检索交由外部引擎（如 <code>gbrain import / embed --stale / sync --repo</code>）。</li>
+              <li><strong>统一闭环：</strong>人工在 OK 修改事实并 commit 后，同步回外部搜索引擎即刻生效。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>一句话选型口诀：</strong>能用“清晰结构 + 双向链接 + BM25 + Agent 循环”解决的，不建高维护成本的向量副本；需要超长专业规范零失误的，上“<code>domain</code> + 结构化证据视图 + 留出盲测”；需要超大规模自动实体图谱的，用 Markdown + Git 做真理源，外部引擎做索引加速器。
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>参考工作流：<code>karpathy-llm-wiki.mdx</code> · <code>codebase-wiki.mdx</code> · <code>entity-vault.mdx</code> · <code>ssd-testset-design.md</code></span>
+        <span>原则：Truth 永远留在可读可审的纯文本里</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: ROADMAP & SUMMARY -->
+    <section class="slide" data-title="总结与落地：4 步跑通对外可演示的知识工程闭环">
+      <div class="slide-top">
+        <div>
+          <div class="kicker">11 · TAKEAWAYS &amp; QUICKSTART</div>
+          <h2>对外核心价值总结与 4 步快速落地路线</h2>
+          <p class="subtitle">一套兼顾开放标准（OKF v0.2）、Agent 生产力（MCP + Skills）与实证检索精度的完整交付方案</p>
+        </div>
+        <span class="slide-num-pill">12 / 12</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-4">
+          <div class="card card-accent">
+            <div class="kpi-label">可读性 · Readability</div>
+            <h3 style="margin-top:6px;">人机共用一页真理</h3>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">WYSIWYG 富媒体展示 + OKF v0.2 溯源元信息 + <code>exec</code> 虚拟化图谱简报，告别黑盒向量库。</p>
+          </div>
+          <div class="card card-emerald">
+            <div class="kpi-label">可编辑性 · Editability</div>
+            <h3 style="margin-top:6px;">CRDT 人机无冲突共编</h3>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">Yjs 实时收敛 + 5 种写结果状态机 + <code>move</code> 自动修链 + Shadow Git 秒级回滚。</p>
+          </div>
+          <div class="card card-violet">
+            <div class="kpi-label">便携性 · Portability</div>
+            <h3 style="margin-top:6px;">进得来、带得走</h3>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">Obsidian 零拷贝原位打开、Notion 一键幂等清洗、GitHub 深度分享与 Slidev 直出 PPT。</p>
+          </div>
+          <div class="card">
+            <div class="kpi-label">检索精度 · Precision</div>
+            <h3 style="margin-top:6px;">16/16 零误导实证</h3>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">多步 Agent 循环 + 词法保底 RRF + 结构化证据视图，在 2,006 页硬核规范盲测中充分验证。</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>4 步快速落地与演示命令</h3>
+          <div class="tree-box" style="margin-top:8px;"># 1. 初始化项目并自动对接本机 AI 宿主（Claude Code / Cursor / Codex / OpenCode / Antigravity 等）
+npm install -g @inkeep/open-knowledge
+cd my-knowledge-base && ok init
+
+# 2. 启用 LLM Wiki 三层知识库或 OKF v0.2 开放格式包（自动安装 research-with-sources / consolidate-notes / okf 技能）
+ok seed --pack knowledge-base
+ok seed --pack okf
+
+# 3. 无痛迁入现有存量资产（Notion 导出目录一键预览与清洗 / 或直接打开 Obsidian Vault）
+ok migrate notion ./notion-export --apply
+
+# 4. 启动本地 Web 驾驶舱（单端口集成编辑器、MCP 服务、CRDT 协作与检索）
+ok start --open</div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>汇报完成 · 可点击右上角「纵览模式」或「导出 PDF」生成外发材料</span>
+        <span>OpenKnowledge · LLM Wiki · OKF v0.2 · 2026-11-27</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Deck Controls -->
+  <nav class="deck-footer" aria-label="幻灯片控制栏">
+    <button class="btn" id="btnPrev">← 上一页</button>
+    <div class="dots" id="dots"></div>
+    <span class="mono" id="pageCounter" style="font-size:12px;font-weight:700;min-width:54px;text-align:center;">01 / 12</span>
+    <button class="btn btn-primary" id="btnNext">下一页 →</button>
+  </nav>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      let current = 0;
+
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const pageCounter = document.getElementById('pageCounter');
+      const progressFill = document.getElementById('progressFill');
+      const dotsWrap = document.getElementById('dots');
+      const drawer = document.getElementById('drawer');
+      const drawerBackdrop = document.getElementById('drawerBackdrop');
+      const drawerList = document.getElementById('drawerList');
+      const btnOutline = document.getElementById('btnOutline');
+      const btnCloseDrawer = document.getElementById('btnCloseDrawer');
+      const btnMode = document.getElementById('btnMode');
+      const btnTheme = document.getElementById('btnTheme');
+      const btnFullscreen = document.getElementById('btnFullscreen');
+
+      // Build dots and outline items
+      slides.forEach((slide, idx) => {
+        const dot = document.createElement('button');
+        dot.className = 'dot' + (idx === 0 ? ' active' : '');
+        dot.title = slide.dataset.title || ('Slide ' + (idx + 1));
+        dot.addEventListener('click', () => goTo(idx));
+        dotsWrap.appendChild(dot);
+
+        const item = document.createElement('button');
+        item.className = 'drawer-item' + (idx === 0 ? ' active' : '');
+        const num = String(idx + 1).padStart(2, '0');
+        item.innerHTML = `<span class="drawer-num">${num}</span><span>${slide.dataset.title || 'Slide ' + num}</span>`;
+        item.addEventListener('click', () => {
+          goTo(idx);
+          toggleDrawer(false);
+          if (document.documentElement.dataset.mode === 'overview') {
+            slide.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+        drawerList.appendChild(item);
+      });
+
+      function goTo(idx) {
+        current = Math.max(0, Math.min(total - 1, idx));
+        slides.forEach((s, i) => s.classList.toggle('active', i === current));
+        Array.from(dotsWrap.children).forEach((d, i) => d.classList.toggle('active', i === current));
+        Array.from(drawerList.children).forEach((d, i) => d.classList.toggle('active', i === current));
+        const numStr = String(current + 1).padStart(2, '0');
+        const totStr = String(total).padStart(2, '0');
+        pageCounter.textContent = `${numStr} / ${totStr}`;
+        progressFill.style.width = `${((current + 1) / total) * 100}%`;
+        btnPrev.disabled = current === 0;
+        btnNext.disabled = current === total - 1;
+      }
+
+      btnPrev.addEventListener('click', () => goTo(current - 1));
+      btnNext.addEventListener('click', () => goTo(current + 1));
+
+      function toggleDrawer(force) {
+        const open = typeof force === 'boolean' ? force : !drawer.classList.contains('open');
+        drawer.classList.toggle('open', open);
+        drawerBackdrop.classList.toggle('open', open);
+      }
+      btnOutline.addEventListener('click', () => toggleDrawer());
+      btnCloseDrawer.addEventListener('click', () => toggleDrawer(false));
+      drawerBackdrop.addEventListener('click', () => toggleDrawer(false));
+
+      btnMode.addEventListener('click', () => {
+        const html = document.documentElement;
+        const nextMode = html.dataset.mode === 'deck' ? 'overview' : 'deck';
+        html.dataset.mode = nextMode;
+        btnMode.textContent = nextMode === 'deck' ? '▤ 纵览模式' : '❐ 演示模式';
+        if (nextMode === 'deck') goTo(current);
+      });
+
+      btnTheme.addEventListener('click', () => {
+        const html = document.documentElement;
+        html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+      });
+
+      btnFullscreen.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.();
+        } else {
+          document.exitFullscreen?.();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+          if (document.documentElement.dataset.mode === 'deck') {
+            e.preventDefault();
+            goTo(current + 1);
+          }
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          if (document.documentElement.dataset.mode === 'deck') {
+            e.preventDefault();
+            goTo(current - 1);
+          }
+        } else if (e.key === 'Home') {
+          goTo(0);
+        } else if (e.key === 'End') {
+          goTo(total - 1);
+        } else if (e.key.toLowerCase() === 'm') {
+          toggleDrawer();
+        } else if (e.key.toLowerCase() === 'f') {
+          btnFullscreen.click();
+        } else if (e.key === 'Escape') {
+          toggleDrawer(false);
+        }
+      });
+
+      // Slide 03 interactive layer inspector
+      const layerInfo = {
+        l1: {
+          title: 'L1 · 人类驾驶舱亮点',
+          desc: '支持所见即所得表格（锁定表头/首列、拖拽行列表）、Mermaid 缩放画布、LaTeX 公式、HTML 沙盒实时预览；任何外部文本编辑器修改磁盘都会被实时合并进 CRDT，真正做到零锁定。'
+        },
+        l2: {
+          title: 'L2 · 知识引擎（MCP + Skills）亮点',
+          desc: '暴露 19 个结构化 MCP 工具，在读写路径中强制注入 frontmatter、入链/出链简报与断链检测；配合 research-with-sources / consolidate-notes / okf-knowledge-base 技能规范 Agent 行为。'
+        },
+        l3: {
+          title: 'L3 · 开放存储层（OKF v0.2 + Git）亮点',
+          desc: '无外部数据库依赖，项目目录本身就是标准 Markdown + YAML Frontmatter 数据库；配合 Shadow Git 影库和标准 Git 同步，兼顾个人离线极速体验与团队协作审计。'
+        }
+      };
+      const layerBoxes = document.querySelectorAll('.layer-box');
+      const layerTitle = document.getElementById('layerTitle');
+      const layerDesc = document.getElementById('layerDesc');
+      layerBoxes.forEach((box) => {
+        box.addEventListener('click', () => {
+          layerBoxes.forEach((b) => b.classList.remove('active'));
+          box.classList.add('active');
+          const info = layerInfo[box.dataset.layer];
+          if (info) {
+            layerTitle.textContent = info.title;
+            layerDesc.textContent = info.desc;
+          }
+        });
+      });
+
+      // Generic tab groups (Slide 06)
+      document.querySelectorAll('.tabs[data-tab-group]').forEach((group) => {
+        const key = group.dataset.tabGroup;
+        const buttons = group.querySelectorAll('.tab-btn');
+        const panels = document.querySelectorAll(`.tab-panel[data-tab-group="${key}"]`);
+        buttons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            buttons.forEach((b) => b.classList.remove('active'));
+            panels.forEach((p) => p.classList.remove('active'));
+            btn.classList.add('active');
+            const target = document.querySelector(`.tab-panel[data-tab-group="${key}"][data-tab="${btn.dataset.tab}"]`);
+            if (target) target.classList.add('active');
+          });
+        });
+      });
+
+      // Slide 09 Interactive SVG Benchmark Chart
+      const benchData = [
+        { name: '概念+原文页链接', perQuery: 44, both: 18, mrr: 0.143, p95: 40.38, color: 'var(--rose)' },
+        { name: '整页 BM25', perQuery: 98, both: 32, mrr: 0.402, p95: 1.18, color: 'var(--muted)' },
+        { name: '整页+术语扩展', perQuery: 112, both: 39, mrr: 0.458, p95: 1.45, color: 'var(--cyan)' },
+        { name: 'domain (推荐基线)', perQuery: 118, both: 45, mrr: 0.491, p95: 13.11, color: 'var(--emerald)' },
+        { name: 'fusion (整页+段落)', perQuery: 116, both: 43, mrr: 0.495, p95: 15.86, color: 'var(--primary)' },
+        { name: 'refined (易过拟合)', perQuery: 117, both: 45, mrr: 0.473, p95: 36.01, color: 'var(--amber)' }
+      ];
+      const metricMeta = {
+        perQuery: { max: 170, label: '留出集逐问找全（满分 170，越高越好）', fmt: (v) => `${v} / 170` },
+        both: { max: 85, label: '留出集双问全对（满分 85，越高越好）', fmt: (v) => `${v} / 85` },
+        mrr: { max: 0.6, label: '留出集 MRR@5（越高越好）', fmt: (v) => v.toFixed(3) },
+        p95: { max: 45, label: '本机查询 P95 延迟 ms（越低越好）', fmt: (v) => `${v.toFixed(2)} ms` }
+      };
+
+      const benchChart = document.getElementById('benchChart');
+      const metricBtns = document.querySelectorAll('[data-metric]');
+
+      function renderBenchChart(metric) {
+        const meta = metricMeta[metric];
+        const rowH = 38;
+        const leftW = 148;
+        const barMaxW = 360;
+        const svgH = benchData.length * rowH + 34;
+        let rowsSvg = '';
+        benchData.forEach((d, i) => {
+          const val = d[metric];
+          const w = Math.max(4, (val / meta.max) * barMaxW);
+          const y = 26 + i * rowH;
+          const isDom = d.name.startsWith('domain');
+          rowsSvg += `
+            <text x="0" y="${y + 18}" fill="var(--fg)" font-size="12" font-weight="${isDom ? '700' : '500'}">${d.name}</text>
+            <rect x="${leftW}" y="${y + 4}" width="${barMaxW}" height="20" rx="6" fill="var(--border)" opacity="0.35"></rect>
+            <rect x="${leftW}" y="${y + 4}" width="${w.toFixed(1)}" height="20" rx="6" fill="${d.color}"></rect>
+            <text x="${leftW + w + 8}" y="${y + 18}" fill="var(--fg)" font-size="11.5" font-family="ui-monospace,monospace" font-weight="700">${meta.fmt(val)}</text>
+          `;
+        });
+        benchChart.innerHTML = `
+          <svg viewBox="0 0 600 ${svgH}" role="img" aria-label="${meta.label}">
+            <text x="0" y="14" fill="var(--muted)" font-size="11.5" font-weight="700">${meta.label}</text>
+            ${rowsSvg}
+          </svg>
+        `;
+      }
+
+      metricBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          metricBtns.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderBenchChart(btn.dataset.metric);
+        });
+      });
+      renderBenchChart('perQuery');
+      goTo(0);
+    })();
+  </script>
+</body>
+</html>
