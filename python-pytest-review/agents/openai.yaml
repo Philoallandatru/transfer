@@ -1,0 +1,4 @@
+interface:
+  display_name: "Python / pytest Code Review"
+  short_description: "审查 Python 代码、pytest 测试及测试框架的 PR"
+  default_prompt: "使用 $python-pytest-review 审查当前 PR，重点检查 Python 行为、pytest 测试和框架变更，按严重程度输出可定位的问题。"

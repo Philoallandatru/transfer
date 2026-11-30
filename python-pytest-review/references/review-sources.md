@@ -1,0 +1,22 @@
+# pytest 审查依据
+
+## 代码审查与 Python
+
+- 先核对设计能否接入现有系统、行为是否符合使用者预期、复杂度是否有实际用途。审查测试时沿着一条错误路径读到断言，确认回归发生时测试确实会失败。把可以帮助作者理解的理由写进评论，措辞或排版等可选意见标为 Nit。 [Google 审查要点](https://google.github.io/eng-practices/review/reviewer/looking-for.html) · [审查标准](https://google.github.io/eng-practices/review/reviewer/standard.html) · [评论写法](https://google.github.io/eng-practices/review/reviewer/comments.html)
+- 命名、导入、格式和文档字符串先按项目规则判断，规则空白时可参考 PEP 8。对异常处理检查捕获类型是否具体、`try` 范围是否足够小。CPython 优化模式会移除普通 `assert`，因此框架在运行时必须执行的输入校验要显式抛出异常。 [PEP 8](https://peps.python.org/pep-0008/) · [Python 的 assert 语义](https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement)
+- Mock 应挂在被测代码实际查找对象的命名空间。审查 `from a import X` 的场景时，沿被测模块查找 `X` 的位置核对 patch 是否生效。pytest 的 `monkeypatch` 会在使用它的测试或 fixture 结束后恢复变更，可用于隔离环境变量和模块状态。 [Python unittest.mock](https://docs.python.org/3/library/unittest.mock.html#where-to-patch) · [pytest monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html)
+
+## Fixture、收集与结果
+
+- Fixture 的执行顺序由 scope、依赖关系和 autouse 决定。需要先建库再建表时，把顺序写成 fixture 依赖。若 setup 在 `yield` 前抛错，该 fixture 的 `yield` 后代码不会运行，先前成功的 fixture 仍会尝试清理。一旦注册 `addfinalizer`，后续 setup 失败也会执行它，所以应在资源取得后立即注册，或把各项资源拆成带独立清理的 fixture。 [Fixture 顺序](https://docs.pytest.org/en/stable/reference/fixtures.html#fixture-instantiation-order) · [Fixture 清理](https://docs.pytest.org/en/stable/how-to/fixtures.html#teardown-cleanup-aka-fixture-finalization)
+- 参数值按原对象传给测试，复用的可变对象会传递上一次调用留下的修改。动态参数集为空时由 `empty_parameter_set_mark` 决定行为。审查收集或筛选改动时，以项目真实入口运行 `--collect-only`，检查预期用例和参数 ID。CI 包装器要识别退出码 5（无测试收集）。 [参数化语义](https://docs.pytest.org/en/stable/how-to/parametrize.html) · [pytest 退出码](https://docs.pytest.org/en/stable/reference/exit-codes.html)
+- `pytest.raises(Expected)` 接受子类，要求精确类型的契约可检查 `excinfo.type is Expected`。把预期抛错的调用放在最小的 `with` 块内，避免准备步骤抛出同类异常使测试误通过。默认 XPASS 不使套件失败，用 `xfail(strict=True)` 可以让意外通过变为失败。未知 marker 默认会警告，启用 strict markers 后会报错。 [异常断言](https://docs.pytest.org/en/stable/how-to/assert.html#assertions-about-expected-exceptions) · [skip 与 xfail](https://docs.pytest.org/en/stable/how-to/skipping.html#strict-parameter) · [marker 校验](https://docs.pytest.org/en/stable/how-to/mark.html)
+- 收集、导入及配置改动要验证项目实际安装方式、命令和工作目录。与 `pytest` 命令相比，`python -m pytest` 会额外把当前目录加入 `sys.path`。各 import mode 对测试模块的导入行为不同，而 `rootdir` 本身不改变导入路径。 [导入模式和入口](https://docs.pytest.org/en/stable/explanation/pythonpath.html) · [rootdir 与配置发现](https://docs.pytest.org/en/stable/reference/customize.html#initialization-determining-rootdir-and-configfile)
+
+## 插件、并发与版本
+
+- 用 `pytester` 在临时项目里建配置、`conftest.py` 和最小用例，经实际 hook 和 fixture 运行后同时断言退出码及应收集、通过或失败的用例。涉及启动环境或插件发现时可走 `runpytest_subprocess()`。`assert_outcomes()` 解析标准终端摘要，改写摘要的插件可能干扰解析，验证摘要本身时可以直接检查对应输出。 [插件测试与自动加载](https://docs.pytest.org/en/stable/how-to/writing_plugins.html#testing-plugins) · [Pytester API](https://docs.pytest.org/en/stable/reference/reference.html#pytest.Pytester.runpytest_subprocess)
+- 审查 hook 时核对其公开签名、返回值和执行阶段。`firstresult` hook 遇到首个非 `None` 返回值即结束普通实现的调用，意外返回 `False` 也可能截断后续插件。用例应覆盖依赖的插件组合。普通辅助模块若依赖断言重写，应在其导入前注册。 [Hook 规则](https://docs.pytest.org/en/stable/how-to/writing_hook_functions.html) · [断言重写](https://docs.pytest.org/en/stable/how-to/writing_plugins.html#assertion-rewriting)
+- 项目支持 xdist 时，检查所有 worker 收集相同数量、相同顺序的用例，避免用无序集合生成参数。请求同一个 session fixture 的不同 worker 会各自执行 fixture。核对临时路径、端口、数据库和账号是否按进程隔离，确实需要只初始化一次时再验证进程间协调。 [xdist 收集限制](https://pytest-xdist.readthedocs.io/en/stable/known-limitations.html#order-and-amount-of-test-must-be-consistent) · [xdist session fixture](https://pytest-xdist.readthedocs.io/en/stable/how-to.html#making-session-scoped-fixtures-execute-only-once)
+- 项目使用 pytest-asyncio 时，按固定版本核对 strict 或 auto 模式各会接管哪些 fixture 和测试。支持 `loop_scope` 的版本要求 fixture 的事件循环作用域至少覆盖它的缓存作用域。变更 scope 后应验证异步资源的创建、使用和清理都能完成。 [pytest-asyncio 模式](https://pytest-asyncio.readthedocs.io/en/stable/concepts.html#test-discovery-modes) · [Fixture 装饰器](https://pytest-asyncio.readthedocs.io/en/stable/reference/decorators/index.html)
+- 用项目声明的 Python、pytest 和插件版本查对应文档，并在受影响的最低支持版本和 CI 当前版本验证行为。比如 `pytest.toml` 自 pytest 9.0 支持，`pytest.importorskip()` 对导入错误的默认捕获类型在 pytest 9.1 收窄为 `ModuleNotFoundError`。核对老版本配置读取和可选依赖损坏时的结果是否符合项目契约。 [pytest 配置格式](https://docs.pytest.org/en/stable/reference/customize.html#configuration-file-formats) · [弃用与移除](https://docs.pytest.org/en/stable/deprecations.html#pytest-importorskip-default-behavior-regarding-importerror)
